@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1230">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Hari</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=Noto+Sans+Malayalam:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1230;--bg2:#131c47;--bg3:#1b2660;--ink:#eef1fb;--mute:#a3add6;--line:#28336d;--blue:#3d6bff;--cyan:#38d6ff;--hot:#ff6a4d;--claude:#f2955f;--gpt:#45cf98;--gem:#93abff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(130% 60% at 50% 0%,#1c2d78 0%,var(--bg) 62%);color:var(--ink);font:16px/1.5 Inter,"Noto Sans Malayalam",system-ui,sans-serif;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100dvh;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-s="off">
+
+<style>
+header{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 6px}
+h1{font:600 28px/1 "Space Grotesk",sans-serif;margin:0;flex:1}
+.pill{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg2);font-size:14px}
+.pill.hot{background:var(--cyan);color:#06122e;border-color:var(--cyan);font-weight:600}
+.pill[hidden]{display:none}
+.icon{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);display:grid;place-items:center;padding:0}
+</style>
+<header>
+  <h1>Hari</h1>
+  <button class="pill hot" id="install" type="button" hidden>Install app</button>
+  <button class="pill" id="end" type="button" hidden>End</button>
+  <button class="icon" id="gear" type="button" aria-label="Settings"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<style>
+#stage{position:relative;display:grid;justify-items:center;gap:4px;padding:14px 16px 8px}
+#orb{position:relative;width:min(46vw,190px);aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#bff1ff 0%,var(--cyan) 20%,var(--blue) 60%,#13227a 100%);box-shadow:0 0 0 6px #3d6bff26,0 18px 50px -8px #38d6ff70;color:#fff;font:600 24px "Space Grotesk",sans-serif;text-shadow:0 1px 6px #0007;transform:scale(var(--lv,1));transition:transform .08s linear}
+#orb::after{content:"";position:absolute;inset:-12px;border-radius:50%;border:2px solid var(--cyan);opacity:0;pointer-events:none}
+body[data-s=off] #orb{filter:saturate(.7) brightness(.85)}
+body[data-s=connecting] #orb{animation:breathe 1s ease-in-out infinite}
+body[data-s=listening] #orb::after{animation:ring 2.2s infinite}
+body[data-s=thinking] #orb{animation:breathe 1.3s ease-in-out infinite}
+body[data-s=speaking] #orb{background:radial-gradient(circle at 35% 30%,#d9fbff 0%,#5ee7ff 25%,#3d6bff 65%,#13227a 100%)}
+body[data-s=speaking] #orb::after{animation:ring .9s infinite}
+@keyframes ring{from{transform:scale(.92);opacity:.9}to{transform:scale(1.25);opacity:0}}
+@keyframes breathe{50%{transform:scale(.93);filter:brightness(1.25)}}
+#status{margin:22px 0 0;font-size:15px;color:var(--mute)}
+#cap{margin:0;min-height:3em;text-align:center;font-size:17px;max-width:42ch;overflow-wrap:anywhere}
+#camPrev{position:absolute;right:16px;top:10px;width:96px;height:128px;object-fit:cover;border-radius:12px;border:2px solid var(--cyan);background:#000}
+#camPrev[hidden]{display:none}
+</style>
+<section id="stage" aria-label="Talk to Hari">
+  <button id="orb" type="button" aria-describedby="status">Hari</button>
+  <p id="status" aria-live="polite">Tap Hari to start talking</p>
+  <p id="cap" aria-live="polite"></p>
+  <video id="camPrev" playsinline autoplay muted hidden></video>
+</section>
+
+<style>
+#feed{overflow-y:auto;padding:4px 16px 12px;display:flex;flex-direction:column;gap:10px}
+.msg{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:10px 14px;max-width:92%;align-self:flex-start}
+.msg b{display:block;font-size:13px;font-weight:600;color:var(--c,var(--mute))}
+.msg p{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:var(--bg3);border-color:transparent}
+.msg.err p{color:#ffb4a3}
+.msg .act{margin-top:8px;min-height:40px;padding:6px 14px;border-radius:10px;border:0;background:var(--cyan);color:#06122e;font-weight:600}
+</style>
+<main id="feed" aria-live="polite"></main>
+
+<style>
+#note{margin:0;font-size:14px;color:#ffd27a;text-align:center;padding:4px 16px}
+#note:empty{display:none}
+#bar{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:#0b1230f2}
+#q{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);padding:10px 12px;font-size:16px}
+#send{min-height:46px;padding:0 16px;border-radius:12px;border:0;background:var(--blue);color:#fff;font-weight:600}
+#cam{width:46px;height:46px}
+#cam[aria-pressed=true]{background:var(--cyan);color:#06122e;border-color:var(--cyan)}
+</style>
+<div>
+  <p id="note" role="status"></p>
+  <form id="bar" autocomplete="off">
+    <button class="icon" id="cam" type="button" aria-pressed="false" aria-label="Camera on or off"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <input id="q" type="text" placeholder="Type to Hari" aria-label="Type a message to Hari" enterkeyhint="send">
+    <button id="send" type="submit">Send</button>
+  </form>
+</div>
+
+<style>
+dialog{width:min(100% - 16px,560px);max-height:92dvh;border:1px solid var(--line);border-radius:18px;background:#0e1638;color:var(--ink);padding:0}
+dialog::backdrop{background:#000b}
+.sh{position:sticky;top:0;display:flex;align-items:center;gap:10px;padding:14px 16px;background:#0e1638;border-bottom:1px solid var(--line);z-index:1}
+.sh h2{margin:0;flex:1;font:600 22px "Space Grotesk",sans-serif}
+.sb{padding:12px 16px 24px;display:grid;gap:16px}
+.sb h3{margin:0 0 4px;font:600 17px "Space Grotesk",sans-serif}
+.sb label{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
+.sb input[type=text],.sb input[type=password],.sb input[type=number],.sb select,.sb textarea{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);padding:8px 10px;font-size:16px}
+.sb textarea{min-height:90px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.btn,.row button{min-height:42px;padding:6px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg3)}
+.res{font-size:14px;color:var(--mute);margin:6px 0 0;overflow-wrap:anywhere}
+.res.ok{color:var(--gpt)}.res.bad{color:#ffb4a3}
+.box{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#111a42}
+.small{font-size:14px;color:var(--mute);margin:4px 0 0}
+.small a{color:var(--cyan)}
+.chk{display:flex!important;gap:10px;align-items:center;color:var(--ink)!important;font-size:15px!important}
+.chk input{width:22px;height:22px}
+#facts{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+#facts li{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+</style>
+<dialog id="set" aria-labelledby="setT">
+  <div class="sh"><h2 id="setT">Settings</h2><button class="btn" id="setX" type="button">Done</button></div>
+  <div class="sb">
+    <div class="box">
+      <h3 style="color:var(--gem)">Gemini (Hari's voice)</h3>
+      <p class="small">Hari listens and talks with Gemini Live. Key from <a href="https://aistudio.google.com/app/api-keys" target="_blank" rel="noopener">aistudio.google.com</a>. Keys stay only on this phone.</p>
+      <label for="key-gemini">Gemini API key</label>
+      <input id="key-gemini" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AIza…">
+      <label for="liveModel">Live model (found automatically)</label>
+      <input id="liveModel" type="text" list="liveList" autocapitalize="off" spellcheck="false" placeholder="Tap Find"><datalist id="liveList"></datalist>
+      <label for="voice">Hari's voice</label>
+      <select id="voice"><option>Puck</option><option>Charon</option><option>Fenrir</option><option>Orus</option><option>Kore</option><option>Aoede</option><option>Leda</option><option>Zephyr</option></select>
+      <div class="row"><button type="button" id="findLive">Find &amp; test</button></div>
+      <p class="res" id="res-gemini"></p>
+    </div>
+    <div class="box">
+      <h3 style="color:var(--claude)">Claude</h3>
+      <p class="small">Say "Hari, ask Claude…". Key from <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (paid, separate from Claude Pro).</p>
+      <label for="key-claude">Claude API key</label>
+      <input id="key-claude" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
+      <label for="claudeModel">Claude model</label>
+      <input id="claudeModel" type="text" autocapitalize="off" spellcheck="false">
+      <div class="row"><button type="button" data-test="claude">Test</button></div>
+      <p class="res" id="res-claude"></p>
+    </div>
+    <div class="box">
+      <h3 style="color:var(--gpt)">ChatGPT</h3>
+      <p class="small">Say "Hari, ask ChatGPT…". Key from <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com</a> (paid, separate from ChatGPT Plus).</p>
+      <label for="key-gpt">OpenAI API key</label>
+      <input id="key-gpt" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-…">
+      <label for="gptModel">ChatGPT model</label>
+      <input id="gptModel" type="text" autocapitalize="off" spellcheck="false">
+      <div class="row"><button type="button" data-test="gpt">Test</button></div>
+      <p class="res" id="res-gpt"></p>
+    </div>
+    <div>
+      <h3>Talking</h3>
+      <label class="chk"><input type="checkbox" id="echo"> Echo guard: mic pauses while Hari talks (turn off with earphones, so you can interrupt by voice)</label>
+      <label for="idle">Hang up after this many minutes of silence (saves money)</label>
+      <input id="idle" type="number" min="1" max="30" step="1">
+    </div>
+    <div>
+      <h3>About me</h3>
+      <p class="small">Hari reads this every time. Say "Hari, remember…" to add more.</p>
+      <label for="about">Things Hari should know</label>
+      <textarea id="about" placeholder="My name is … I live in Doha …"></textarea>
+      <ul id="facts"></ul>
+    </div>
+    <div>
+      <h3>History</h3>
+      <p class="small" id="histInfo"></p>
+      <div class="row"><button type="button" id="clearHist">Clear history</button><button type="button" id="forgetKeys">Remove all keys</button></div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem("hari." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("hari." + k, JSON.stringify(v)); } catch (e) {} }
+};
+const DEF = {liveModel: "", voice: "Puck", claudeModel: "claude-sonnet-5-5", gptModel: "chat-latest", echo: true, idle: 3, about: ""};
+const cfg = Object.assign({}, DEF, LS.get("cfg", {}));
+const keys = Object.assign({gemini: "", claude: "", gpt: ""}, LS.get("keys", {}));
+let facts = LS.get("facts", []);
+let log = LS.get("log", []);
+const WS_BASE = LS.get("wsBase", "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent");
+const API = "https://generativelanguage.googleapis.com/v1beta";
+const COL = {you: "", hari: "var(--cyan)", claude: "var(--claude)", chatgpt: "var(--gpt)", info: "var(--mute)"};
+const NAME = {you: "You", hari: "Hari", claude: "Claude", chatgpt: "ChatGPT", info: "Hari"};
+const LABEL = {off: "Tap Hari to start talking", connecting: "Connecting…", listening: "Listening… just talk", thinking: "Working on it…", speaking: "Hari is talking… tap to stop"};
+
+const st = {s: "off", ws: null, ready: false, level: 0, handle: null, inCtx: null, outCtx: null, node: null, mic: null, srcs: [], playEnd: 0,
+  drop: false, userBuf: "", hariBuf: "", lastAct: 0, idleT: null, camStream: null, camT: null, lock: null, tools: 0, want: false, retry: 0, pendingText: []};
+
+const saveCfg = () => LS.set("cfg", cfg);
+const saveKeys = () => LS.set("keys", keys);
+const note = t => { $("note").textContent = t || ""; };
+function setState(s) { st.s = s; document.body.dataset.s = s; $("status").textContent = LABEL[s]; $("end").hidden = s === "off"; }
+
+/* ---------- feed + history log ---------- */
+function bubble(who, text) {
+  const d = document.createElement("div"), b = document.createElement("b"), p = document.createElement("p");
+  d.className = "msg" + (who === "you" ? " me" : "");
+  if (COL[who]) d.style.setProperty("--c", COL[who]);
+  b.textContent = NAME[who] || who; p.textContent = text; d.append(b, p);
+  $("feed").append(d); $("feed").scrollTop = $("feed").scrollHeight;
+  return {d, p};
+}
+function addLog(who, text) {
+  text = String(text || "").trim(); if (!text) return;
+  log.push({t: Date.now(), who, text}); if (log.length > 600) log = log.slice(-600); LS.set("log", log);
+  bubble(who, text);
+}
+function renderFeed() {
+  $("feed").textContent = "";
+  for (const e of log.slice(-30)) bubble(e.who, e.text);
+  if (!keys.gemini) {
+    const m = bubble("info", "Welcome. Open Settings, paste your Gemini key and tap \"Find & test\". Then tap Hari and just talk. Say \"ask Claude\" or \"ask ChatGPT\" when you want them.");
+    const btn = document.createElement("button"); btn.className = "act"; btn.type = "button"; btn.textContent = "Open Settings"; btn.onclick = openSet; m.d.append(btn);
+  }
+}
+
+/* ---------- helpers ---------- */
+function b64FromBuf(buf) { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); }
+async function getJson(url, headers) {
+  let r; try { r = await fetch(url, {headers}); } catch (e) { throw new Error("No connection. Check the internet."); }
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((j && j.error && (j.error.message || j.error.type)) || ("Error " + r.status));
+  return j || {};
+}
+async function postJson(url, headers, body, signal) {
+  let r; try { r = await fetch(url, {method: "POST", headers, body: JSON.stringify(body), signal}); }
+  catch (e) { if (e.name === "AbortError") throw e; throw new Error("No connection. Check the internet."); }
+  let j = null; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((j && ((j.error && (j.error.message || j.error.type)) || j.message)) || ("Error " + r.status));
+  return j || {};
+}
+const clean = t => String(t || "").replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s*[-*•]\s+/gm, "").replace(/^\s*#+\s*/gm, "").replace(/[*_`>#]+/g, "").trim();
+const fmtTime = t => { const d = new Date(t); return d.toLocaleDateString([], {day: "numeric", month: "short"}) + " " + d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}); };
+
+/* ---------- finding the Live model ---------- */
+async function listLive() {
+  let out = [], tok = "";
+  for (let i = 0; i < 4; i++) {
+    const j = await getJson(API + "/models?pageSize=1000" + (tok ? "&pageToken=" + encodeURIComponent(tok) : ""), {"x-goog-api-key": keys.gemini});
+    for (const m of (j.models || [])) if ((m.supportedGenerationMethods || []).includes("bidiGenerateContent")) out.push(String(m.name).replace("models/", ""));
+    tok = j.nextPageToken; if (!tok) break;
+  }
+  const score = n => { const v = (n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1];
+    return (/live|native-audio/.test(n) ? 1000 : 0) + (/^gemini-live/.test(n) ? 500 : 0) + Number(v) * 10 + (/preview|exp/.test(n) ? 0 : 3) + (/native-audio|live/.test(n) && !/tts/.test(n) ? 1 : 0); };
+  return out.filter(n => !/tts|translate/.test(n)).sort((a, b) => score(b) - score(a));
+}
+async function ensureModel() {
+  if (cfg.liveModel) return cfg.liveModel;
+  const list = await listLive();
+  if (!list.length) throw new Error("This Gemini key has no Live voice model. Check the key in AI Studio.");
+  cfg.liveModel = list[0]; saveCfg(); return cfg.liveModel;
+}
+
+/* ---------- what Hari is ---------- */
+function sysText() {
+  const now = new Date();
+  return "You are Hari, a warm, quick personal voice assistant on the user's phone. You are talking out loud.\n" +
+    "- Speak briefly and naturally: usually 1 to 3 sentences. Give detail only when asked.\n" +
+    "- Language: if the user speaks Malayalam or Manglish, answer in natural spoken Kerala Malayalam (English words like business, meeting, app are fine). If they speak English, answer in simple English.\n" +
+    "- Your helpers: ask_claude and ask_chatgpt. If the user names Claude (also heard as 'cloud', ക്ലോഡ്, ക്ലൗഡ്) or ChatGPT (ചാറ്റ് ജിപിടി), you MUST call that tool with the full question. Before calling, say one short line like 'ശരി, Claude-നോട് ചോദിക്കാം'. When the answer comes, tell it naturally and shortly, and say it came from Claude or ChatGPT. For hard thinking, long writing or business analysis you may use ask_claude yourself.\n" +
+    "- remember: when the user tells you a lasting fact or says 'remember' / ഓർത്തുവെക്ക്, save it.\n" +
+    "- search_history: Hari keeps its own history of everything said through Hari, including Claude's and ChatGPT's answers. Use it when the user asks what they did before, what Claude said, or the latest on a project.\n" +
+    "- camera: turn the camera on when the user wants you to look at something; then describe what you see.\n" +
+    "- Be honest: you cannot open other apps or read chats inside the Claude, ChatGPT or Gemini apps; you only know Hari's own history. Never invent facts, dates or numbers.\n" +
+    "- Local date and time: " + now.toDateString() + ", " + now.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) + " (" + Intl.DateTimeFormat().resolvedOptions().timeZone + ").\n" +
+    "About the user:\n" + (cfg.about.trim() || "(not written yet)") + "\n" +
+    "Things the user asked you to remember:\n" + (facts.length ? facts.map(f => "- " + f.text).join("\n") : "(none yet)");
+}
+const S = (type, desc, extra) => Object.assign({type, description: desc}, extra || {});
+const TOOL_DECL = [{functionDeclarations: [
+  {name: "ask_claude", description: "Send a question or task to Claude (by Anthropic) and get its answer to tell the user. Use when the user asks for Claude, or for deep thinking, writing or business analysis.",
+    parameters: S("OBJECT", "Input", {properties: {question: S("STRING", "The complete question or task with all needed context.")}, required: ["question"]})},
+  {name: "ask_chatgpt", description: "Send a question or task to ChatGPT (by OpenAI) and get its answer to tell the user. Use when the user asks for ChatGPT.",
+    parameters: S("OBJECT", "Input", {properties: {question: S("STRING", "The complete question or task with all needed context.")}, required: ["question"]})},
+  {name: "remember", description: "Save one short lasting fact about the user, such as a preference, a person, a place or a project.",
+    parameters: S("OBJECT", "Input", {properties: {fact: S("STRING", "The fact, in one sentence.")}, required: ["fact"]})},
+  {name: "search_history", description: "Search Hari's saved history of past conversations (what the user said, and what Hari, Claude and ChatGPT answered). Returns dated lines, newest last.",
+    parameters: S("OBJECT", "Input", {properties: {query: S("STRING", "Keywords such as a project name. Leave empty for the latest conversation.")}})},
+  {name: "camera", description: "Turn the phone camera on or off so you can see what the user shows you.",
+    parameters: S("OBJECT", "Input", {properties: {on: S("BOOLEAN", "true to turn on, false to turn off")}, required: ["on"]})}
+]}];
+function setupMsg(level) {
+  const s = {model: "models/" + cfg.liveModel, generationConfig: {responseModalities: ["AUDIO"]}, systemInstruction: {parts: [{text: sysText()}]}};
+  if (level < 3) s.tools = TOOL_DECL;
+  if (level < 2) { s.inputAudioTranscription = {}; s.outputAudioTranscription = {}; }
+  if (level < 1) {
+    if (cfg.voice) s.generationConfig.speechConfig = {voiceConfig: {prebuiltVoiceConfig: {voiceName: cfg.voice}}};
+    s.sessionResumption = st.handle ? {handle: st.handle} : {};
+    s.contextWindowCompression = {slidingWindow: {}};
+  }
+  return {setup: s};
+}
+
+/* ---------- helpers that answer for Hari ---------- */
+function recentLines(n) { return log.slice(-n).map(e => NAME[e.who] + ": " + e.text).join("\n"); }
+function helperSys(name) {
+  return "You are " + name + ", called by the Hari voice assistant on the user's behalf. Hari will read your answer aloud, so answer in at most 6 short sentences of plain text (no markdown, lists, emojis or links), in the language of the question (Malayalam in Malayalam script if the question is in Malayalam). Never invent facts.\n" +
+    "About the user:\n" + (cfg.about.trim() || "(not written)") + "\n" + (facts.length ? "Remembered facts:\n" + facts.map(f => "- " + f.text).join("\n") + "\n" : "") +
+    "Recent conversation in Hari (for context):\n" + (recentLines(14) || "(none)");
+}
+async function askClaude(q, signal) {
+  if (!keys.claude) throw new Error("No Claude key yet. The user can add it in Hari's Settings.");
+  const r = await postJson("https://api.anthropic.com/v1/messages",
+    {"x-api-key": keys.claude, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true", "content-type": "application/json"},
+    {model: cfg.claudeModel, max_tokens: 900, system: helperSys("Claude"), messages: [{role: "user", content: q}]}, signal);
+  return clean((r.content || []).filter(b => b.type === "text").map(b => b.text).join("\n"));
+}
+async function askGpt(q, signal) {
+  if (!keys.gpt) throw new Error("No ChatGPT key yet. The user can add it in Hari's Settings.");
+  const r = await postJson("https://api.openai.com/v1/chat/completions", {"authorization": "Bearer " + keys.gpt, "content-type": "application/json"},
+    {model: cfg.gptModel, messages: [{role: "system", content: helperSys("ChatGPT")}, {role: "user", content: q}]}, signal);
+  const c = r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content;
+  return clean(Array.isArray(c) ? c.map(p => p.text || "").join("") : c);
+}
+function searchHistory(q) {
+  const words = String(q || "").toLowerCase().split(/\s+/).filter(w => w.length > 1);
+  const hits = words.length ? log.filter(e => words.some(w => e.text.toLowerCase().includes(w))) : log;
+  const lines = hits.slice(-20).map(e => "[" + fmtTime(e.t) + "] " + NAME[e.who] + ": " + e.text.slice(0, 400));
+  return lines.length ? lines.join("\n") : "Nothing found in Hari's history for that.";
+}
+const running = new Map();
+async function runTool(fc) {
+  const a = fc.args || {}, ctl = new AbortController(); running.set(fc.id, ctl);
+  try {
+    switch (fc.name) {
+      case "ask_claude": { const m = bubble("info", "Asking Claude…"); const ans = await askClaude(String(a.question || ""), ctl.signal); m.d.remove(); addLog("claude", ans); return {result: ans}; }
+      case "ask_chatgpt": { const m = bubble("info", "Asking ChatGPT…"); const ans = await askGpt(String(a.question || ""), ctl.signal); m.d.remove(); addLog("chatgpt", ans); return {result: ans}; }
+      case "remember": { const f = String(a.fact || "").trim().slice(0, 300); if (!f) throw new Error("Empty fact"); facts.push({t: Date.now(), text: f}); LS.set("facts", facts); drawFacts(); bubble("info", "Saved: " + f); return {result: "saved"}; }
+      case "search_history": return {result: searchHistory(a.query)};
+      case "camera": { if (a.on === false || a.on === "false") { camOff(); return {result: "camera off"}; } const ok = await camOn(); return ok ? {result: "camera is on; frames are coming to you now"} : {error: "camera could not start"}; }
+      default: return {error: "unknown tool"};
+    }
+  } catch (e) { return {error: e.name === "AbortError" ? "cancelled" : e.message}; }
+  finally { running.delete(fc.id); }
+}
+async function onToolCall(tc) {
+  const calls = tc.functionCalls || [];
+  if (st.userBuf.trim()) { addLog("you", st.userBuf.trim()); st.userBuf = ""; }
+  st.tools += calls.length; setState("thinking"); touch();
+  const responses = await Promise.all(calls.map(async fc => ({id: fc.id, name: fc.name, response: await runTool(fc)})));
+  st.tools -= calls.length;
+  send({toolResponse: {functionResponses: responses}});
+  if (st.s === "thinking" && !st.tools) setState(isPlaying() ? "speaking" : "listening");
+}
+
+/* ---------- audio out ---------- */
+function isPlaying() { return st.outCtx && (st.srcs.length > 0 || st.playEnd > st.outCtx.currentTime + 0.05); }
+function playPcm(b64, mime) {
+  if (!st.outCtx || st.drop) return;
+  const rate = Number((/rate=(\d+)/.exec(mime || "") || [0, 24000])[1]);
+  const bin = atob(b64), n = bin.length >> 1, f = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
+  if (!n) return;
+  const buf = st.outCtx.createBuffer(1, n, rate); buf.copyToChannel(f, 0);
+  const src = st.outCtx.createBufferSource(); src.buffer = buf; src.connect(st.outCtx.destination);
+  const t = Math.max(st.outCtx.currentTime + 0.03, st.playEnd);
+  src.start(t); st.playEnd = t + buf.duration; st.srcs.push(src);
+  src.onended = () => { st.srcs = st.srcs.filter(x => x !== src); if (!st.srcs.length && st.s === "speaking") setState(st.tools ? "thinking" : "listening"); };
+  if (st.s !== "thinking") setState("speaking");
+}
+function stopPlay() { for (const s of st.srcs) { try { s.stop(); } catch (e) {} } st.srcs = []; st.playEnd = 0; }
+
+/* ---------- audio in ---------- */
+const WORKLET = "class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.p=0;this.sum=0;this.n=0;this.o=new Int16Array(1600);this.i=0;this.e=0}" +
+  "process(inp){const c=inp[0]&&inp[0][0];if(!c)return true;for(let k=0;k<c.length;k++){let s=c[k];this.sum+=s;this.n++;this.e+=s*s;this.p+=1;if(this.p>=this.r){this.p-=this.r;let v=this.sum/this.n;this.sum=0;this.n=0;v=v<-1?-1:v>1?1:v;this.o[this.i++]=v<0?v*32768:v*32767;" +
+  "if(this.i===1600){this.port.postMessage({b:this.o.buffer.slice(0),l:Math.sqrt(this.e/(1600*this.r))});this.i=0;this.e=0}}}return true}}registerProcessor('pcm16',P)";
+async function micOn() {
+  st.mic = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1}});
+  st.inCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const url = URL.createObjectURL(new Blob([WORKLET], {type: "application/javascript"}));
+  await st.inCtx.audioWorklet.addModule(url); URL.revokeObjectURL(url);
+  const srcNode = st.inCtx.createMediaStreamSource(st.mic);
+  st.node = new AudioWorkletNode(st.inCtx, "pcm16");
+  st.node.port.onmessage = e => {
+    const lv = Math.min(1, e.data.l * 6); $("orb").style.setProperty("--lv", (1 + (st.s === "listening" ? lv * 0.12 : 0)).toFixed(3));
+    if (!st.ready || !st.ws || st.ws.readyState !== 1) return;
+    if (cfg.echo && isPlaying()) return;
+    if (lv > 0.12) touch();
+    send({realtimeInput: {audio: {data: b64FromBuf(e.data.b), mimeType: "audio/pcm;rate=16000"}}});
+  };
+  srcNode.connect(st.node);
+  const mute = st.inCtx.createGain(); mute.gain.value = 0; st.node.connect(mute); mute.connect(st.inCtx.destination);
+}
+function micOff() {
+  try { st.node && st.node.disconnect(); } catch (e) {}
+  if (st.mic) st.mic.getTracks().forEach(t => t.stop());
+  if (st.inCtx) st.inCtx.close().catch(() => {});
+  st.mic = st.inCtx = st.node = null; $("orb").style.setProperty("--lv", 1);
+}
+
+/* ---------- camera frames ---------- */
+async function camOn() {
+  if (st.camStream) return true;
+  try { st.camStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: "environment"}, width: {ideal: 1280}}, audio: false}); }
+  catch (e) { note("Camera not allowed (" + e.name + ")."); return false; }
+  const v = $("camPrev"); v.srcObject = st.camStream; v.hidden = false; try { await v.play(); } catch (e) {}
+  $("cam").setAttribute("aria-pressed", "true");
+  const c = document.createElement("canvas");
+  st.camT = setInterval(() => {
+    if (!st.ready || !v.videoWidth) return;
+    const s = Math.min(1, 768 / Math.max(v.videoWidth, v.videoHeight)); c.width = Math.round(v.videoWidth * s); c.height = Math.round(v.videoHeight * s);
+    c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+    send({realtimeInput: {video: {data: c.toDataURL("image/jpeg", 0.7).split(",")[1], mimeType: "image/jpeg"}}});
+  }, 1000);
+  return true;
+}
+function camOff() {
+  clearInterval(st.camT); st.camT = null;
+  if (st.camStream) st.camStream.getTracks().forEach(t => t.stop());
+  st.camStream = null; $("camPrev").srcObject = null; $("camPrev").hidden = true; $("cam").setAttribute("aria-pressed", "false");
+}
+
+/* ---------- the live session ---------- */
+function send(o) { if (st.ws && st.ws.readyState === 1) st.ws.send(JSON.stringify(o)); }
+function touch() { st.lastAct = Date.now(); }
+function flushTurn() {
+  if (st.userBuf.trim()) addLog("you", st.userBuf.trim());
+  if (st.hariBuf.trim()) addLog("hari", st.hariBuf.trim());
+  st.userBuf = ""; st.hariBuf = ""; $("cap").textContent = "";
+}
+function onServer(m) {
+  if (m.setupComplete) {
+    st.ready = true; st.retry = 0; st.modelRetried = false; setState("listening"); note(""); touch();
+    for (const t of st.pendingText.splice(0)) send({realtimeInput: {text: t}});
+    return;
+  }
+  if (m.sessionResumptionUpdate && m.sessionResumptionUpdate.resumable && m.sessionResumptionUpdate.newHandle) st.handle = m.sessionResumptionUpdate.newHandle;
+  if (m.goAway) { reconnectSoon(); }
+  if (m.toolCall) { onToolCall(m.toolCall); return; }
+  if (m.toolCallCancellation) { for (const id of (m.toolCallCancellation.ids || [])) { const c = running.get(id); if (c) c.abort(); } }
+  const sc = m.serverContent; if (!sc) return;
+  if (sc.interrupted) { stopPlay(); if (st.s === "speaking") setState("listening"); }
+  if (sc.inputTranscription && sc.inputTranscription.text) {
+    if (st.hariBuf.trim()) { addLog("hari", st.hariBuf.trim()); st.hariBuf = ""; }
+    st.userBuf += sc.inputTranscription.text; $("cap").textContent = st.userBuf; touch();
+  }
+  if (sc.outputTranscription && sc.outputTranscription.text) {
+    if (st.userBuf.trim()) { addLog("you", st.userBuf.trim()); st.userBuf = ""; }
+    st.hariBuf += sc.outputTranscription.text; $("cap").textContent = st.hariBuf; touch();
+  }
+  if (sc.modelTurn && sc.modelTurn.parts) {
+    for (const p of sc.modelTurn.parts) {
+      const d = p.inlineData || p.inline_data;
+      if (d && d.data && /audio/.test(d.mimeType || d.mime_type || "audio")) playPcm(d.data, d.mimeType || d.mime_type);
+    }
+    touch();
+  }
+  if (sc.turnComplete) { st.drop = false; flushTurn(); }
+}
+function wsUrl() { return WS_BASE + "?key=" + encodeURIComponent(keys.gemini); }
+function openSocket(level) {
+  st.ready = false;
+  const ws = new WebSocket(wsUrl()); st.ws = ws;
+  ws.onopen = () => ws.send(JSON.stringify(setupMsg(level)));
+  ws.onmessage = async e => {
+    const txt = typeof e.data === "string" ? e.data : await e.data.text();
+    let m; try { m = JSON.parse(txt); } catch (x) { return; }
+    onServer(m);
+  };
+  ws.onclose = e => {
+    if (st.ws !== ws) return;
+    const wasReady = st.ready; st.ready = false; st.ws = null;
+    if (!st.want) return;
+    if (!wasReady) {
+      const why = e.reason || "";
+      if (/api key|permission|billing|quota|exhausted/i.test(why)) { stopSession("Gemini said: " + why); return; }
+      if (/not found|not supported/i.test(why) && !st.modelRetried) { st.modelRetried = true; cfg.liveModel = ""; saveCfg(); ensureModel().then(() => { if (st.want) openSocket(0); }).catch(err => stopSession(err.message)); return; }
+      if (level < 3 && e.code !== 1006) { openSocket(level + 1); return; }
+      if (st.handle) { st.handle = null; openSocket(0); return; }
+      stopSession("Couldn't start Hari: " + (e.reason || ("code " + e.code)) + ". Check the Gemini key and model in Settings.");
+      return;
+    }
+    if (st.retry < 3) { st.retry++; setState("connecting"); setTimeout(() => { if (st.want) openSocket(0); }, 600 * st.retry); }
+    else stopSession("Connection lost: " + (e.reason || ("code " + e.code)));
+  };
+}
+function reconnectSoon() {
+  if (!st.ws) return;
+  const old = st.ws; st.ws = null; st.ready = false;
+  try { old.close(1000); } catch (e) {}
+  if (st.want) { setState("connecting"); openSocket(0); }
+}
+async function startSession() {
+  if (!keys.gemini) { openSet(); note("Add your Gemini key first."); return; }
+  if (!window.isSecureContext) { note("Hari must be opened from its web link (https) for the mic to work."); return; }
+  st.want = true; setState("connecting"); note("");
+  try {
+    st.outCtx = st.outCtx || new (window.AudioContext || window.webkitAudioContext)();
+    await st.outCtx.resume();
+    await ensureModel();
+    await micOn();
+  } catch (e) { stopSession(e.name === "NotAllowedError" ? "Microphone not allowed. Allow it for this app in Chrome settings." : e.message); return; }
+  openSocket(0);
+  keepAwake(true); touch();
+  clearInterval(st.idleT);
+  st.idleT = setInterval(() => {
+    if (!st.want) return;
+    if (st.s === "listening" && !isPlaying() && !st.tools && Date.now() - st.lastAct > Math.max(1, Number(cfg.idle) || 3) * 60000) stopSession("Hung up after silence. Tap Hari to talk again.");
+  }, 5000);
+}
+function stopSession(msg) {
+  st.want = false; st.ready = false;
+  clearInterval(st.idleT);
+  for (const c of running.values()) c.abort();
+  if (st.ws) { const w = st.ws; st.ws = null; try { w.close(1000); } catch (e) {} }
+  stopPlay(); micOff(); camOff(); flushTurn(); keepAwake(false);
+  st.handle = null; setState("off"); note(msg || "");
+}
+async function keepAwake(on) {
+  try { if (on && navigator.wakeLock && !st.lock) st.lock = await navigator.wakeLock.request("screen"); if (!on && st.lock) { await st.lock.release(); st.lock = null; } } catch (e) {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.want) { st.lock = null; keepAwake(true); } });
+
+$("orb").addEventListener("click", () => {
+  if (st.s === "off") { startSession(); return; }
+  if (st.s === "speaking") { stopPlay(); st.drop = true; setState("listening"); return; }
+});
+$("end").addEventListener("click", () => stopSession(""));
+$("cam").addEventListener("click", async () => {
+  if (st.camStream) { camOff(); return; }
+  if (st.s === "off") await startSession();
+  await camOn();
+});
+$("bar").addEventListener("submit", async e => {
+  e.preventDefault();
+  const t = $("q").value.trim(); if (!t) return;
+  $("q").value = "";
+  addLog("you", t); touch();
+  if (st.ready) send({realtimeInput: {text: t}});
+  else { st.pendingText.push(t); if (st.s === "off") startSession(); }
+});
+
+/* ---------- install button ---------- */
+let installEv = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEv = e; $("install").hidden = false; });
+$("install").addEventListener("click", async () => { if (!installEv) return; installEv.prompt(); try { await installEv.userChoice; } catch (e) {} installEv = null; $("install").hidden = true; });
+window.addEventListener("appinstalled", () => { $("install").hidden = true; });
+
+/* ---------- settings ---------- */
+function drawFacts() {
+  const ul = $("facts"); ul.textContent = "";
+  facts.forEach((f, i) => {
+    const li = document.createElement("li"), s = document.createElement("span"), x = document.createElement("button");
+    s.textContent = f.text; x.type = "button"; x.className = "btn"; x.textContent = "Forget";
+    x.onclick = () => { facts.splice(i, 1); LS.set("facts", facts); drawFacts(); };
+    li.append(s, x); ul.append(li);
+  });
+  $("histInfo").textContent = log.length + " lines saved in Hari's history on this phone.";
+}
+function fillSet() {
+  $("key-gemini").value = keys.gemini; $("key-claude").value = keys.claude; $("key-gpt").value = keys.gpt;
+  $("liveModel").value = cfg.liveModel; $("voice").value = cfg.voice; $("claudeModel").value = cfg.claudeModel; $("gptModel").value = cfg.gptModel;
+  $("echo").checked = !!cfg.echo; $("idle").value = cfg.idle; $("about").value = cfg.about; drawFacts();
+}
+function openSet() { fillSet(); try { $("set").showModal(); } catch (e) { $("set").setAttribute("open", ""); } }
+$("gear").addEventListener("click", openSet);
+$("setX").addEventListener("click", () => { $("set").close(); if (!st.want) renderFeed(); });
+$("set").addEventListener("input", e => {
+  const el = e.target, id = el.id;
+  if (id.startsWith("key-")) { keys[id.slice(4)] = el.value.trim(); saveKeys(); if (id === "key-gemini") { cfg.liveModel = ""; $("liveModel").value = ""; saveCfg(); } return; }
+  if (id === "echo") { cfg.echo = el.checked; saveCfg(); return; }
+  if (["liveModel", "voice", "claudeModel", "gptModel", "idle", "about"].includes(id)) { cfg[id] = el.type === "number" ? Number(el.value) : el.value.trim ? (id === "about" ? el.value : el.value.trim()) : el.value; if (!cfg.claudeModel) cfg.claudeModel = DEF.claudeModel; if (!cfg.gptModel) cfg.gptModel = DEF.gptModel; saveCfg(); }
+});
+function res(k, text, ok) { const p = $("res-" + k); p.textContent = text; p.className = "res " + (ok ? "ok" : "bad"); }
+$("findLive").addEventListener("click", async () => {
+  if (!keys.gemini) { res("gemini", "Paste the Gemini key first.", false); return; }
+  res("gemini", "Checking your key…", true);
+  try {
+    const list = await listLive();
+    $("liveList").innerHTML = list.map(n => '<option value="' + n.replace(/[^\w.\-]/g, "") + '">').join("");
+    if (!list.length) { res("gemini", "Key works, but no Live voice model is available for it.", false); return; }
+    if (!cfg.liveModel || !list.includes(cfg.liveModel)) { cfg.liveModel = list[0]; saveCfg(); $("liveModel").value = cfg.liveModel; }
+    res("gemini", "Works. Using " + cfg.liveModel + " (" + list.length + " voice models found).", true);
+  } catch (e) { res("gemini", e.message, false); }
+});
+$("set").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-test]"); if (!b) return;
+  const k = b.dataset.test; b.disabled = true; res(k, "Testing…", true);
+  try { const a = k === "claude" ? await askClaude("Say: Hari is connected.") : await askGpt("Say: Hari is connected."); res(k, "Works: " + a.slice(0, 120), true); }
+  catch (err) { res(k, err.message, false); }
+  b.disabled = false;
+});
+$("clearHist").addEventListener("click", () => { if (confirm("Clear Hari's whole history on this phone?")) { log = []; LS.set("log", log); renderFeed(); drawFacts(); } });
+$("forgetKeys").addEventListener("click", () => { if (confirm("Remove all keys from this phone?")) { keys.gemini = keys.claude = keys.gpt = ""; saveKeys(); cfg.liveModel = ""; saveCfg(); fillSet(); } });
+
+/* ---------- start ---------- */
+renderFeed(); setState("off");
+if (!window.isSecureContext) note("Open Hari from its web link so the mic can work.");
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
