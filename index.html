@@ -162,6 +162,16 @@ dialog::backdrop{background:#000b}
       <textarea id="about" placeholder="My name is … I live in Doha …"></textarea>
       <ul id="facts"></ul>
     </div>
+    <div class="box">
+      <h3>Keep memory safe</h3>
+      <p class="small">Save Hari's memory and history to your Google Drive, so nothing is lost if the app or browser is cleared. Needs a one-time Google setup (a "Client ID").</p>
+      <label for="gClient">Google Client ID</label>
+      <input id="gClient" type="text" autocapitalize="off" spellcheck="false" placeholder="….apps.googleusercontent.com">
+      <div class="row"><button type="button" id="driveBtn">Connect Google Drive</button><button type="button" id="syncNow">Save now</button></div>
+      <p class="res" id="driveRes"></p>
+      <div class="row"><button type="button" id="exportBtn">Save backup file</button><button type="button" id="importBtn">Restore from file</button></div>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+    </div>
     <div>
       <h3>History</h3>
       <p class="small" id="histInfo"></p>
@@ -184,6 +194,7 @@ let facts = LS.get("facts", []);
 let log = LS.get("log", []);
 const WS_BASE = LS.get("wsBase", "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent");
 const API = "https://generativelanguage.googleapis.com/v1beta";
+const MAXLOG = 1500;
 const COL = {you: "", hari: "var(--cyan)", claude: "var(--claude)", chatgpt: "var(--gpt)", info: "var(--mute)"};
 const NAME = {you: "You", hari: "Hari", claude: "Claude", chatgpt: "ChatGPT", info: "Hari"};
 const LABEL = {off: "Tap Hari to start talking", connecting: "Connecting…", listening: "Listening… just talk", thinking: "Working on it…", speaking: "Hari is talking… tap to stop"};
@@ -207,7 +218,7 @@ function bubble(who, text) {
 }
 function addLog(who, text) {
   text = String(text || "").trim(); if (!text) return;
-  log.push({t: Date.now(), who, text}); if (log.length > 600) log = log.slice(-600); LS.set("log", log);
+  log.push({t: Date.now(), who, text}); if (log.length > MAXLOG) log = log.slice(-MAXLOG); LS.set("log", log); scheduleSync();
   bubble(who, text);
 }
 function renderFeed() {
@@ -263,6 +274,7 @@ function sysText() {
     "- Speak briefly and naturally: usually 1 to 3 sentences. Give detail only when asked.\n" +
     "- Language: if the user speaks Malayalam or Manglish, answer in natural spoken Kerala Malayalam (English words like business, meeting, app are fine). If they speak English, answer in simple English.\n" +
     "- Your helpers: ask_claude and ask_chatgpt. If the user names Claude (also heard as 'cloud', ക്ലോഡ്, ക്ലൗഡ്) or ChatGPT (ചാറ്റ് ജിപിടി), you MUST call that tool with the full question. Before calling, say one short line like 'ശരി, Claude-നോട് ചോദിക്കാം'. When the answer comes, tell it naturally and shortly, and say it came from Claude or ChatGPT. For hard thinking, long writing or business analysis you may use ask_claude yourself.\n" +
+    "- Google Search: for anything current or on the web (news, prices, websites, YouTube channels, people, places, weather), search first, then answer briefly and say where it came from. Do not read out web addresses.\n" +
     "- remember: when the user tells you a lasting fact or says 'remember' / ഓർത്തുവെക്ക്, save it.\n" +
     "- search_history: Hari keeps its own history of everything said through Hari, including Claude's and ChatGPT's answers. Use it when the user asks what they did before, what Claude said, or the latest on a project.\n" +
     "- camera: turn the camera on when the user wants you to look at something; then describe what you see.\n" +
@@ -286,7 +298,7 @@ const TOOL_DECL = [{functionDeclarations: [
 ]}];
 function setupMsg(level) {
   const s = {model: "models/" + cfg.liveModel, generationConfig: {responseModalities: ["AUDIO"]}, systemInstruction: {parts: [{text: sysText()}]}};
-  if (level < 3) s.tools = TOOL_DECL;
+  if (level < 4) s.tools = level < 3 ? [{googleSearch: {}}].concat(TOOL_DECL) : TOOL_DECL;
   if (level < 2) { s.inputAudioTranscription = {}; s.outputAudioTranscription = {}; }
   if (level < 1) {
     if (cfg.voice) s.generationConfig.speechConfig = {voiceConfig: {prebuiltVoiceConfig: {voiceName: cfg.voice}}};
@@ -330,7 +342,7 @@ async function runTool(fc) {
     switch (fc.name) {
       case "ask_claude": { const m = bubble("info", "Asking Claude…"); const ans = await askClaude(String(a.question || ""), ctl.signal); m.d.remove(); addLog("claude", ans); return {result: ans}; }
       case "ask_chatgpt": { const m = bubble("info", "Asking ChatGPT…"); const ans = await askGpt(String(a.question || ""), ctl.signal); m.d.remove(); addLog("chatgpt", ans); return {result: ans}; }
-      case "remember": { const f = String(a.fact || "").trim().slice(0, 300); if (!f) throw new Error("Empty fact"); facts.push({t: Date.now(), text: f}); LS.set("facts", facts); drawFacts(); bubble("info", "Saved: " + f); return {result: "saved"}; }
+      case "remember": { const f = String(a.fact || "").trim().slice(0, 300); if (!f) throw new Error("Empty fact"); facts.push({t: Date.now(), text: f}); LS.set("facts", facts); drawFacts(); scheduleSync(); bubble("info", "Saved: " + f); return {result: "saved"}; }
       case "search_history": return {result: searchHistory(a.query)};
       case "camera": { if (a.on === false || a.on === "false") { camOff(); return {result: "camera off"}; } const ok = await camOn(); return ok ? {result: "camera is on; frames are coming to you now"} : {error: "camera could not start"}; }
       default: return {error: "unknown tool"};
@@ -470,7 +482,7 @@ function openSocket(level) {
       const why = e.reason || "";
       if (/api key|permission|billing|quota|exhausted/i.test(why)) { stopSession("Gemini said: " + why); return; }
       if (/not found|not supported/i.test(why) && !st.modelRetried) { st.modelRetried = true; cfg.liveModel = ""; saveCfg(); ensureModel().then(() => { if (st.want) openSocket(0); }).catch(err => stopSession(err.message)); return; }
-      if (level < 3 && e.code !== 1006) { openSocket(level + 1); return; }
+      if (level < 4 && e.code !== 1006) { openSocket(level + 1); return; }
       if (st.handle) { st.handle = null; openSocket(0); return; }
       stopSession("Couldn't start Hari: " + (e.reason || ("code " + e.code)) + ". Check the Gemini key and model in Settings.");
       return;
@@ -517,7 +529,7 @@ async function keepAwake(on) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.want) { st.lock = null; keepAwake(true); } });
 
 $("orb").addEventListener("click", () => {
-  if (st.s === "off") { startSession(); return; }
+  if (st.s === "off") { if (cfg.driveOn && cfg.gClient && !driveReady()) driveConnect("").then(driveSync).catch(() => {}); startSession(); return; }
   if (st.s === "speaking") { stopPlay(); st.drop = true; setState("listening"); return; }
 });
 $("end").addEventListener("click", () => stopSession(""));
@@ -547,7 +559,7 @@ function drawFacts() {
   facts.forEach((f, i) => {
     const li = document.createElement("li"), s = document.createElement("span"), x = document.createElement("button");
     s.textContent = f.text; x.type = "button"; x.className = "btn"; x.textContent = "Forget";
-    x.onclick = () => { facts.splice(i, 1); LS.set("facts", facts); drawFacts(); };
+    x.onclick = () => { cfg.delFacts = (cfg.delFacts || []).concat(f.t + "|" + f.text).slice(-500); saveCfg(); facts.splice(i, 1); LS.set("facts", facts); drawFacts(); scheduleSync(); };
     li.append(s, x); ul.append(li);
   });
   $("histInfo").textContent = log.length + " lines saved in Hari's history on this phone.";
@@ -555,7 +567,7 @@ function drawFacts() {
 function fillSet() {
   $("key-gemini").value = keys.gemini; $("key-claude").value = keys.claude; $("key-gpt").value = keys.gpt;
   $("liveModel").value = cfg.liveModel; $("voice").value = cfg.voice; $("claudeModel").value = cfg.claudeModel; $("gptModel").value = cfg.gptModel;
-  $("echo").checked = !!cfg.echo; $("idle").value = cfg.idle; $("about").value = cfg.about; drawFacts();
+  $("gClient").value = cfg.gClient || ""; drawDrive(); $("echo").checked = !!cfg.echo; $("idle").value = cfg.idle; $("about").value = cfg.about; drawFacts();
 }
 function openSet() { fillSet(); try { $("set").showModal(); } catch (e) { $("set").setAttribute("open", ""); } }
 $("gear").addEventListener("click", openSet);
@@ -564,6 +576,8 @@ $("set").addEventListener("input", e => {
   const el = e.target, id = el.id;
   if (id.startsWith("key-")) { keys[id.slice(4)] = el.value.trim(); saveKeys(); if (id === "key-gemini") { cfg.liveModel = ""; $("liveModel").value = ""; saveCfg(); } return; }
   if (id === "echo") { cfg.echo = el.checked; saveCfg(); return; }
+  if (id === "gClient") { cfg.gClient = el.value.trim(); saveCfg(); return; }
+  if (id === "about") { cfg.aboutT = Date.now(); scheduleSync(); }
   if (["liveModel", "voice", "claudeModel", "gptModel", "idle", "about"].includes(id)) { cfg[id] = el.type === "number" ? Number(el.value) : el.value.trim ? (id === "about" ? el.value : el.value.trim()) : el.value; if (!cfg.claudeModel) cfg.claudeModel = DEF.claudeModel; if (!cfg.gptModel) cfg.gptModel = DEF.gptModel; saveCfg(); }
 });
 function res(k, text, ok) { const p = $("res-" + k); p.textContent = text; p.className = "res " + (ok ? "ok" : "bad"); }
@@ -585,8 +599,106 @@ $("set").addEventListener("click", async e => {
   catch (err) { res(k, err.message, false); }
   b.disabled = false;
 });
-$("clearHist").addEventListener("click", () => { if (confirm("Clear Hari's whole history on this phone?")) { log = []; LS.set("log", log); renderFeed(); drawFacts(); } });
+$("clearHist").addEventListener("click", () => { if (confirm("Clear Hari's whole history?")) { cfg.clearedAt = Date.now(); saveCfg(); log = []; LS.set("log", log); renderFeed(); drawFacts(); scheduleSync(); } });
 $("forgetKeys").addEventListener("click", () => { if (confirm("Remove all keys from this phone?")) { keys.gemini = keys.claude = keys.gpt = ""; saveKeys(); cfg.liveModel = ""; saveCfg(); fillSet(); } });
+
+/* ---------- memory safety: Google Drive + backup file ---------- */
+let gTok = null, gExp = 0, syncT = null;
+const DFILE = "Hari memory.json";
+function driveReady() { return !!(cfg.gClient && gTok && Date.now() < gExp - 60000); }
+function drawDrive(err) {
+  const p = $("driveRes"); if (!p) return;
+  if (err) { p.className = "res bad"; p.textContent = err; return; }
+  p.className = "res" + (cfg.lastSync ? " ok" : "");
+  p.textContent = cfg.lastSync ? "Last saved to Google Drive: " + fmtTime(cfg.lastSync) + (driveReady() ? "" : " (will reconnect when you tap Hari)") : (cfg.driveOn ? "Connected. Not saved yet." : "Not connected.");
+}
+function loadGis() {
+  return new Promise((res, rej) => {
+    if (window.google && google.accounts && google.accounts.oauth2) return res();
+    const sc = document.createElement("script"); sc.src = "https://accounts.google.com/gsi/client";
+    sc.onload = () => res(); sc.onerror = () => rej(new Error("Couldn't load Google sign-in.")); document.head.append(sc);
+  });
+}
+async function driveConnect(prompt) {
+  if (!cfg.gClient) throw new Error("Paste the Google Client ID first.");
+  await loadGis();
+  return new Promise((res, rej) => {
+    const tc = google.accounts.oauth2.initTokenClient({client_id: cfg.gClient, scope: "https://www.googleapis.com/auth/drive.file",
+      callback: r => { if (r.error) { rej(new Error(r.error_description || r.error)); return; } gTok = r.access_token; gExp = Date.now() + (Number(r.expires_in) || 3600) * 1000; cfg.driveOn = true; saveCfg(); res(); },
+      error_callback: e => rej(new Error((e && (e.message || e.type)) || "Sign-in cancelled"))});
+    tc.requestAccessToken({prompt});
+  });
+}
+async function gfetch(url, opt) {
+  opt = opt || {}; opt.headers = Object.assign({Authorization: "Bearer " + gTok}, opt.headers || {});
+  let r; try { r = await fetch(url, opt); } catch (e) { throw new Error("No connection to Google Drive."); }
+  if (r.status === 401) { gTok = null; throw new Error("Drive sign-in expired. Tap Hari or Connect again."); }
+  if (!r.ok) { let m = "Drive error " + r.status; try { const j = await r.json(); m = (j.error && j.error.message) || m; } catch (e) {} const er = new Error(m); er.status = r.status; throw er; }
+  return r;
+}
+const lkey = e => e.t + "|" + (e.who || "") + "|" + e.text, fkey = f => f.t + "|" + f.text;
+function snapshot() { return {app: "Hari", v: 1, updated: new Date().toISOString(), about: cfg.about, aboutT: cfg.aboutT || 0, facts, delFacts: cfg.delFacts || [], clearedAt: cfg.clearedAt || 0, log}; }
+function mergeIn(r) {
+  if (!r || typeof r !== "object") return;
+  if ((r.clearedAt || 0) > (cfg.clearedAt || 0)) cfg.clearedAt = r.clearedAt;
+  if (Array.isArray(r.delFacts)) cfg.delFacts = [...new Set([...(cfg.delFacts || []), ...r.delFacts.map(String)])].slice(-500);
+  const cut = cfg.clearedAt || 0, del = new Set(cfg.delFacts || []);
+  const lm = new Map(log.map(e => [lkey(e), e]));
+  for (const e of (r.log || [])) if (e && typeof e.text === "string" && Number(e.t) > cut && !lm.has(lkey(e))) lm.set(lkey(e), {t: Number(e.t), who: String(e.who || "hari"), text: e.text});
+  log = [...lm.values()].filter(e => e.t > cut).sort((a, b) => a.t - b.t).slice(-MAXLOG); LS.set("log", log);
+  const fm = new Map(facts.map(f => [fkey(f), f]));
+  for (const f of (r.facts || [])) if (f && typeof f.text === "string" && !fm.has(fkey(f))) fm.set(fkey(f), {t: Number(f.t), text: f.text});
+  facts = [...fm.values()].filter(f => !del.has(fkey(f))).sort((a, b) => a.t - b.t); LS.set("facts", facts);
+  if (typeof r.about === "string" && (r.aboutT || 0) > (cfg.aboutT || 0)) { cfg.about = r.about; cfg.aboutT = r.aboutT; }
+  saveCfg(); if (!st.want) renderFeed(); drawFacts();
+}
+function scheduleSync() { if (!cfg.driveOn) return; clearTimeout(syncT); syncT = setTimeout(driveSync, 8000); }
+async function driveSync() {
+  if (!driveReady()) { drawDrive(); return; }
+  if (st.syncing) { st.syncAgain = true; return; }
+  st.syncing = true;
+  try {
+    let id = cfg.driveFile || "";
+    if (!id) {
+      const q = encodeURIComponent("name='" + DFILE + "' and trashed=false");
+      const j = await (await gfetch("https://www.googleapis.com/drive/v3/files?spaces=drive&fields=files(id)&q=" + q)).json();
+      id = (j.files && j.files[0] && j.files[0].id) || "";
+    }
+    if (id) {
+      try { mergeIn(await (await gfetch("https://www.googleapis.com/drive/v3/files/" + id + "?alt=media")).json()); }
+      catch (e) { if (e.status === 404) id = ""; else throw e; }
+    }
+    const body = JSON.stringify(snapshot());
+    if (id) await gfetch("https://www.googleapis.com/upload/drive/v3/files/" + id + "?uploadType=media", {method: "PATCH", headers: {"Content-Type": "application/json"}, body});
+    else {
+      const bd = "hari" + Date.now(), meta = {name: DFILE, mimeType: "application/json", description: "Hari voice assistant: memory and conversation history"};
+      const mp = "--" + bd + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(meta) + "\r\n--" + bd + "\r\nContent-Type: application/json\r\n\r\n" + body + "\r\n--" + bd + "--";
+      const j = await (await gfetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id", {method: "POST", headers: {"Content-Type": "multipart/related; boundary=" + bd}, body: mp})).json();
+      id = j.id;
+    }
+    cfg.driveFile = id; cfg.lastSync = Date.now(); saveCfg(); drawDrive();
+  } catch (e) { drawDrive(e.message); }
+  finally { st.syncing = false; if (st.syncAgain) { st.syncAgain = false; setTimeout(driveSync, 2000); } }
+}
+$("driveBtn").addEventListener("click", async () => {
+  try { await driveConnect(cfg.driveOn ? "" : "consent"); drawDrive(); await driveSync(); } catch (e) { drawDrive(e.message); }
+});
+$("syncNow").addEventListener("click", async () => {
+  try { if (!driveReady()) await driveConnect(""); await driveSync(); } catch (e) { drawDrive(e.message); }
+});
+$("exportBtn").addEventListener("click", () => {
+  const a = document.createElement("a"), d = new Date();
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot(), null, 1)], {type: "application/json"}));
+  a.download = "Hari-backup-" + d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + ".json";
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+$("importBtn").addEventListener("click", () => $("importFile").click());
+$("importFile").addEventListener("change", async () => {
+  const f = $("importFile").files && $("importFile").files[0]; if (!f) return;
+  try { mergeIn(JSON.parse(await f.text())); drawDrive(); scheduleSync(); $("driveRes").textContent = "Backup restored."; } catch (e) { drawDrive("That file isn't a Hari backup."); }
+  $("importFile").value = "";
+});
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
 /* ---------- start ---------- */
 renderFeed(); setState("off");
