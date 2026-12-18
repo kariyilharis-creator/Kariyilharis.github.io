@@ -128,6 +128,7 @@ dialog::backdrop{background:#000b}
       <select id="voice"><option>Puck</option><option>Charon</option><option>Fenrir</option><option>Orus</option><option>Kore</option><option>Aoede</option><option>Leda</option><option>Zephyr</option></select>
       <div class="row"><button type="button" id="findLive">Find &amp; test</button></div>
       <p class="res" id="res-gemini"></p>
+      <p class="small" id="connInfo"></p>
     </div>
     <div class="box">
       <h3 style="color:var(--claude)">Claude</h3>
@@ -274,7 +275,7 @@ function sysText() {
     "- Speak briefly and naturally: usually 1 to 3 sentences. Give detail only when asked.\n" +
     "- Language: if the user speaks Malayalam or Manglish, answer in natural spoken Kerala Malayalam (English words like business, meeting, app are fine). If they speak English, answer in simple English.\n" +
     "- Your helpers: ask_claude and ask_chatgpt. If the user names Claude (also heard as 'cloud', ക്ലോഡ്, ക്ലൗഡ്) or ChatGPT (ചാറ്റ് ജിപിടി), you MUST call that tool with the full question. Before calling, say one short line like 'ശരി, Claude-നോട് ചോദിക്കാം'. When the answer comes, tell it naturally and shortly, and say it came from Claude or ChatGPT. For hard thinking, long writing or business analysis you may use ask_claude yourself.\n" +
-    "- Google Search: for anything current or on the web (news, prices, websites, YouTube channels, people, places, weather), search first, then answer briefly and say where it came from. Do not read out web addresses.\n" +
+    "- Web search: you CAN search the internet. For anything current or on the web (news, prices, websites, YouTube channels, people, places, weather), call web_search first, then answer briefly and say where it came from. Never say you cannot search. Do not read out web addresses.\n" +
     "- remember: when the user tells you a lasting fact or says 'remember' / ഓർത്തുവെക്ക്, save it.\n" +
     "- search_history: Hari keeps its own history of everything said through Hari, including Claude's and ChatGPT's answers. Use it when the user asks what they did before, what Claude said, or the latest on a project.\n" +
     "- camera: turn the camera on when the user wants you to look at something; then describe what you see.\n" +
@@ -289,6 +290,8 @@ const TOOL_DECL = [{functionDeclarations: [
     parameters: S("OBJECT", "Input", {properties: {question: S("STRING", "The complete question or task with all needed context.")}, required: ["question"]})},
   {name: "ask_chatgpt", description: "Send a question or task to ChatGPT (by OpenAI) and get its answer to tell the user. Use when the user asks for ChatGPT.",
     parameters: S("OBJECT", "Input", {properties: {question: S("STRING", "The complete question or task with all needed context.")}, required: ["question"]})},
+  {name: "web_search", description: "Search Google and the web for current information (news, prices, websites, YouTube channels, people, places, weather) and get a short answer with source names. Use this whenever the user asks you to search, look something up or check the internet.",
+    parameters: S("OBJECT", "Input", {properties: {query: S("STRING", "What to search for, with enough detail. Say if the user wants a list (for example 10 YouTube channels).")}, required: ["query"]})},
   {name: "remember", description: "Save one short lasting fact about the user, such as a preference, a person, a place or a project.",
     parameters: S("OBJECT", "Input", {properties: {fact: S("STRING", "The fact, in one sentence.")}, required: ["fact"]})},
   {name: "search_history", description: "Search Hari's saved history of past conversations (what the user said, and what Hari, Claude and ChatGPT answered). Returns dated lines, newest last.",
@@ -329,6 +332,17 @@ async function askGpt(q, signal) {
   const c = r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content;
   return clean(Array.isArray(c) ? c.map(p => p.text || "").join("") : c);
 }
+async function webSearch(q, signal) {
+  if (!q.trim()) throw new Error("Empty search");
+  const body = {contents: [{role: "user", parts: [{text: "Search the web and answer for a voice assistant. Reply in the language of the request (Malayalam in Malayalam script if it is Malayalam). Plain text, no markdown, at most 8 short sentences; if a list is asked for, give the items briefly.\nRequest: " + q}]}], tools: [{googleSearch: {}}]};
+  const r = await postJson(API + "/models/" + encodeURIComponent(cfg.searchModel || "gemini-flash-latest") + ":generateContent", {"x-goog-api-key": keys.gemini, "content-type": "application/json"}, body, signal);
+  const c = r.candidates && r.candidates[0];
+  const text = clean(((c && c.content && c.content.parts) || []).filter(x => x.text && !x.thought).map(x => x.text).join(""));
+  const chunks = (c && c.groundingMetadata && c.groundingMetadata.groundingChunks) || [];
+  const src = [...new Set(chunks.map(x => x.web && x.web.title).filter(Boolean))].slice(0, 5);
+  if (!text) throw new Error("No search result came back.");
+  return {text, src};
+}
 function searchHistory(q) {
   const words = String(q || "").toLowerCase().split(/\s+/).filter(w => w.length > 1);
   const hits = words.length ? log.filter(e => words.some(w => e.text.toLowerCase().includes(w))) : log;
@@ -342,6 +356,7 @@ async function runTool(fc) {
     switch (fc.name) {
       case "ask_claude": { const m = bubble("info", "Asking Claude…"); const ans = await askClaude(String(a.question || ""), ctl.signal); m.d.remove(); addLog("claude", ans); return {result: ans}; }
       case "ask_chatgpt": { const m = bubble("info", "Asking ChatGPT…"); const ans = await askGpt(String(a.question || ""), ctl.signal); m.d.remove(); addLog("chatgpt", ans); return {result: ans}; }
+      case "web_search": { const m = bubble("info", "Searching the web…"); const r = await webSearch(String(a.query || ""), ctl.signal); m.d.remove(); addLog("info", "Web search: " + String(a.query || "") + "\n" + r.text + (r.src.length ? "\nSources: " + r.src.join(", ") : "")); return {result: r.text + (r.src.length ? "\nSources: " + r.src.join(", ") : "")}; }
       case "remember": { const f = String(a.fact || "").trim().slice(0, 300); if (!f) throw new Error("Empty fact"); facts.push({t: Date.now(), text: f}); LS.set("facts", facts); drawFacts(); scheduleSync(); bubble("info", "Saved: " + f); return {result: "saved"}; }
       case "search_history": return {result: searchHistory(a.query)};
       case "camera": { if (a.on === false || a.on === "false") { camOff(); return {result: "camera off"}; } const ok = await camOn(); return ok ? {result: "camera is on; frames are coming to you now"} : {error: "camera could not start"}; }
@@ -437,7 +452,7 @@ function flushTurn() {
 }
 function onServer(m) {
   if (m.setupComplete) {
-    st.ready = true; st.retry = 0; st.modelRetried = false; setState("listening"); note(""); touch();
+    st.ready = true; st.level = st.trying; st.retry = 0; st.modelRetried = false; drawConn(); setState("listening"); note(""); touch();
     for (const t of st.pendingText.splice(0)) send({realtimeInput: {text: t}});
     return;
   }
@@ -464,9 +479,14 @@ function onServer(m) {
   }
   if (sc.turnComplete) { st.drop = false; flushTurn(); }
 }
+function drawConn() {
+  const p = $("connInfo"); if (!p) return;
+  const L = ["full", "basic", "basic, no captions", "no built-in search", "voice only, no tools"];
+  p.textContent = "Version 4 · Live model: " + (cfg.liveModel || "not chosen yet") + (st.level !== undefined ? " · last connection: " + L[st.level] : "");
+}
 function wsUrl() { return WS_BASE + "?key=" + encodeURIComponent(keys.gemini); }
 function openSocket(level) {
-  st.ready = false;
+  st.ready = false; st.trying = level;
   const ws = new WebSocket(wsUrl()); st.ws = ws;
   ws.onopen = () => ws.send(JSON.stringify(setupMsg(level)));
   ws.onmessage = async e => {
@@ -567,7 +587,7 @@ function drawFacts() {
 function fillSet() {
   $("key-gemini").value = keys.gemini; $("key-claude").value = keys.claude; $("key-gpt").value = keys.gpt;
   $("liveModel").value = cfg.liveModel; $("voice").value = cfg.voice; $("claudeModel").value = cfg.claudeModel; $("gptModel").value = cfg.gptModel;
-  $("gClient").value = cfg.gClient || ""; drawDrive(); $("echo").checked = !!cfg.echo; $("idle").value = cfg.idle; $("about").value = cfg.about; drawFacts();
+  $("gClient").value = cfg.gClient || ""; drawDrive(); drawConn(); $("echo").checked = !!cfg.echo; $("idle").value = cfg.idle; $("about").value = cfg.about; drawFacts();
 }
 function openSet() { fillSet(); try { $("set").showModal(); } catch (e) { $("set").setAttribute("open", ""); } }
 $("gear").addEventListener("click", openSet);
